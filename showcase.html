@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smoke Day | CIV 300</title>
+<style>
+* { box-sizing: border-box }
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101a20; color: #f5f0e8 }
+body { margin: 0 }
+main { width: min(1080px, 100% - 32px); margin: 36px auto }
+header, .status { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap }
+header { margin-bottom: 20px; color:#b4c4c7; font-size:.9rem }
+h1,h2,p { margin:0 }
+h1 { font-size:clamp(3.2rem,9vw,6rem); line-height:.95; letter-spacing:-.075em }
+h2 { font-size:clamp(1.8rem,4vw,2.5rem); line-height:1.08; letter-spacing:-.045em }
+.layout { display:grid; grid-template-columns: .86fr 1.14fr; border:1px solid #3a4a50; border-radius:22px; overflow:hidden }
+.city { position:relative; isolation:isolate; padding:32px; min-height:420px; background:linear-gradient(172deg,#21323b 15%,#5b4944 70%,#946247); overflow:hidden }
+.city canvas { position:absolute; inset:auto 0 0; width:100%; height:auto; z-index:-1 }
+.city p { margin-top:14px; max-width:27ch; color:#f3e3d8 }
+.badge { display:inline-block; margin-bottom:24px; border:1px solid #e5a275; border-radius:999px; padding:7px 12px; color:#ffe0c5; background:#392e2e; font-size:.875rem }
+.panel { padding:clamp(20px,4vw,38px); background:#18262d; min-width:0 }
+.status { color:#b4c4c7; font-size:.9rem }
+hr { border:0; border-top:1px solid #3a4a50; margin:13px 0 24px }
+#prompt { margin:12px 0 20px; color:#cedadb; line-height:1.55 }
+#options { display:grid; gap:9px }
+button { font:inherit; font-weight:650; cursor:pointer; border-radius:10px; border:1px solid #52636b; padding:12px 14px; color:inherit; background:#24353e; min-height:46px }
+#options button { text-align:left }
+#options button span { display:block; margin-top:4px; color:#cad7da; font-weight:400; font-size:.9rem }
+button:hover:enabled { border-color:#ffd2ac; background:#314650 }
+button:focus-visible, a:focus-visible, h2:focus-visible { outline:3px solid #ffd2ac; outline-offset:3px }
+button:disabled { cursor:default; color:#c3ced0 }
+button[aria-disabled=true] { border-color:#f2a774; background:#44352e; color:#fff5e8 }
+#feedback:not(:empty) { margin-top:16px; padding:13px; border-left:3px solid #f2a774; background:#202f37; line-height:1.5 }
+#feedback strong { display:block; color:#ffd2ac; margin-bottom:4px }
+#next { margin-top:16px; color:#241b16; background:#f2a774; border-color:transparent }
+#next:hover { background:#ffc298 }
+footer { margin-top:18px; display:flex; flex-wrap:wrap; gap:10px 20px; color:#b4c4c7; font-size:.875rem }
+a { color:#ffd2ac }
+@media(max-width:710px) { main { margin:18px auto } .layout { grid-template-columns:1fr } .city { min-height:285px; padding:24px } .city canvas { max-height:185px } }
+</style>
+</head>
+<body>
+<main>
+<header><a href="index.html">Smoke Day routes</a><span>Toronto, Ontario · Fictional scenario</span></header>
+<section class="layout" aria-label="Smoke Day game">
+  <div class="city">
+    <span class="badge">Scenario AQHI 8 · High risk</span>
+    <h1>Smoke Day</h1>
+    <p>The skyline has disappeared into wildfire haze. The neighbourhood showcase starts in an hour.</p>
+    <canvas id="skyline" width="520" height="270" aria-hidden="true"></canvas>
+  </div>
+  <div class="panel">
+    <div class="status"><span id="stage"></span><span id="character"></span></div>
+    <hr>
+    <h2 id="title" tabindex="-1"></h2>
+    <p id="prompt"></p>
+    <div id="options" role="group" aria-labelledby="title"></div>
+    <div id="feedback" role="status"></div>
+    <button id="next" type="button" hidden>Continue</button>
+  </div>
+</section>
+<footer>
+  <a href="https://www.canada.ca/en/health-canada/services/publications/healthy-living/wildfire-smoke-health.html">Health Canada wildfire smoke guidance</a>
+  <a href="https://www.canada.ca/en/environment-climate-change/services/air-quality-health-index/about.html">About the Air Quality Health Index</a>
+  <a href="https://marine.weather.gov/glossary.php?word=Adiabatic">National Weather Service on adiabatic cooling</a>
+</footer>
+</main>
+<script>
+const characters = [
+  {name: 'Maya', detail: 'Student radio host. You have a field recorder and a contact at the campus station.'},
+  {name: 'Dev', detail: 'Rec centre volunteer. You can ask your supervisor to open the filtered multipurpose room.'}
+];
+
+const scenarios = [
+  {id: 'park', title: 'The waterfront stage', detail: 'Friends are warming up for a relay at the neighbourhood showcase.'},
+  {id: 'delivery', title: 'The last delivery', detail: 'The showcase needs its speaker. It’s sitting beside you in your apartment.'}
+];
+
+// Each choice changes location or leaves something for a later scene to use.
+const scenes = {
+  park: {
+    place: '4:00 p.m. / Harbourfront', title: 'One hour to showtime',
+    text: 'The CN Tower is barely visible. Your friend Jules is laying out cones for the relay. “We’ve been practising all month,” they say. Your phone buzzes with an AQHI reading of 8.',
+    choices: [
+      {label: 'Help Jules run a practice lap', next: 'stage', effect: {practised: true}, result: 'Halfway round, Jules slows to a walk. “Let’s get out of this air after we pack up.”', note: 'Hard exercise increases how much air you breathe and can increase how many smoke particles you inhale.'},
+      {label: 'Take the cones inside with Jules', next: 'lobby', result: 'Jules rolls up the course map. “If we can find a room, I can still get the team together.”', note: 'Moving activity to a space with cleaner air can reduce smoke exposure.'}
+    ]
+  },
+  delivery: {
+    place: '4:00 p.m. / Your apartment', title: 'The speaker by the door',
+    text: 'Jules texts: “Any chance you can bring the speaker? We’re figuring out where to hold the showcase.” Your windows are closed, the HEPA cleaner is running, and the outdoor AQHI is 8.',
+    choices: [
+      {label: 'Take the short route to the rec centre with your N95', next: 'lobby', effect: {speaker: true}, result: 'Jules meets you by the doors and takes one end of the speaker. You made it in time to help pick a venue.', note: 'A well-fitting N95 can reduce the fine particles you inhale. A shorter trip limits time in smoky air.'},
+      {label: 'Stay inside and call Jules', next: 'home', result: 'You stay in the filtered room. Jules picks up on the second ring. “Good timing. We need a backup plan.”', note: 'Closed windows can limit smoke coming in, and a HEPA air cleaner can remove airborne particles indoors.'}
+    ]
+  },
+  stage: {
+    place: '4:25 p.m. / Waterfront stage', title: 'The view from the stage',
+    text: 'A volunteer points to a band of smoke above the towers. “It’s lifting,” he says. “We could still go on.” Jules sits down beside the cones.',
+    choices: [
+      {label: 'Check street-level AQHI and head to the rec centre', next: 'lobby', result: 'Your phone still shows high risk. You and Jules leave the stage and carry the cones to the rec centre.', note: 'Rising air expands and cools in lower pressure. This is adiabatic cooling. Wind and mixing can still bring smoke toward the ground, so check local air quality.'},
+      {label: 'Pack up and help Jules call off the relay', next: 'finish', result: 'You pull the plug on the stage sound system. Jules posts the cancellation while you collect the cones.', note: 'Ending the outdoor activity limits additional time in smoky air.'}
+    ]
+  },
+  lobby: {
+    place: '4:40 p.m. / Rec centre', title: 'Twenty minutes left',
+    text: state => (state.speaker ? 'The speaker is by your feet. ' : '') + (state.practised ? 'Jules puts the cones down and takes a seat. ' : 'Jules watches the team chat fill up. ') + 'Someone forwards a screenshot showing higher relative humidity and asks if everyone can go back out.',
+    choices: [
+      {forCharacter: 'Dev', label: 'Ask your supervisor to open the filtered room', next: 'finish', effect: {indoors: true}, result: 'Your supervisor unlocks the multipurpose room. Jules sends everyone the new location.', note: 'Relative humidity can rise as air cools with the same amount of water vapour. That doesn’t tell you whether smoke particles have cleared.'},
+      {forCharacter: 'Maya', label: 'Call the campus station and record Jules in the lobby', next: 'finish', effect: {broadcast: true}, result: 'The station gives you five minutes on air. Jules gathers teammates around your recorder for a live shout-out.', note: 'Moving the showcase to a broadcast keeps people from gathering outside while the AQHI is high.'},
+      {label: 'Check the AQHI and reschedule the showcase', next: 'finish', result: 'The reading is still high. Jules picks up the relay signup sheet and asks you to help find another date.', note: 'Cooling air can have higher relative humidity even when smoke is still present. Use local air quality readings when planning outdoor activity.'}
+    ]
+  },
+  home: {
+    place: '4:40 p.m. / Your apartment', title: 'A phone call from the park',
+    text: 'Jules has put you on speaker. “It’s getting cooler, and the humidity is up. People are asking if they should head down now.” You can hear someone testing the stage mic.',
+    choices: [
+      {forCharacter: 'Maya', label: 'Patch Jules through to the campus station', next: 'finish', effect: {broadcast: true}, result: 'The host gives you a live slot. Jules heads inside the rec centre and puts on their headphones.', note: 'Cooling air can raise relative humidity without clearing smoke. A remote showcase avoids sending the audience out in high AQHI conditions.'},
+      {forCharacter: 'Dev', label: 'Call your supervisor and send Jules the room number', next: 'finish', effect: {indoors: true}, result: 'Your supervisor opens the filtered room. From your apartment, you update the event listing and Jules takes over on site.', note: 'Cooling air can raise relative humidity without clearing smoke. Moving the activity to a cleaner-air room reduces exposure.'},
+      {label: 'Check the AQHI and help Jules send a postponement', next: 'finish', result: 'The local reading is still high. You draft a message together before anyone else heads to the waterfront.', note: 'Relative humidity describes how close the air is to saturation. The AQHI is the reading you need to assess outdoor air quality risk.'}
+    ]
+  }
+};
+
+function ending(state) {
+  const lap = state.practised ? ' Jules keeps the cones by the door for a cleaner day.' : '';
+  if (state.indoors) {
+    const sound = state.speaker ? 'Your speaker fills the room with Jules’s playlist.' : 'Jules plays the relay playlist from their phone, and everyone sings over it.';
+    return ['The Indoor Encore', 'At five, the multipurpose room fills with friends. ' + sound + lap, 'encore'];
+  }
+  if (state.broadcast) {
+    return ['Live Across the City', 'The campus station plays Jules’s shout-out over the air. In the group chat, people send back voice notes from home.' + lap, 'broadcast'];
+  }
+  if (state.practised) {
+    return ['The Last Lap', 'The waterfront stage goes dark. By five, you and Jules are inside the rec centre, talking through a new route for the next clear day.', 'lap'];
+  }
+  return ['Rain Check', 'Jules posts a new date to the group chat. The first reply comes from someone who was just about to leave home: “Save me a spot.”', 'rain'];
+}
+
+const stage = document.querySelector('#stage');
+const character = document.querySelector('#character');
+const title = document.querySelector('#title');
+const prompt = document.querySelector('#prompt');
+const options = document.querySelector('#options');
+const feedback = document.querySelector('#feedback');
+const next = document.querySelector('#next');
+const discovered = new Set();
+let state = {};
+let proceed;
+
+function screen(place, heading, description) {
+  stage.textContent = place;
+  character.textContent = state.name || '';
+  title.textContent = heading;
+  prompt.textContent = description;
+  options.replaceChildren();
+  feedback.replaceChildren();
+  next.hidden = true;
+  title.focus();
+}
+
+function addChoice(label, action, detail) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  if (detail) {
+    const description = document.createElement('span');
+    description.textContent = detail;
+    button.append(description);
+  }
+  button.addEventListener('click', () => {
+    if (button.getAttribute('aria-disabled') !== 'true') action(button);
+  });
+  options.append(button);
+}
+
+function chooseCharacter() {
+  state = {};
+  screen('Start a story', 'Who are you today?', 'Choose a character. Their contacts can open different routes when plans fall apart.');
+  for (const {name, detail} of characters) {
+    addChoice(name, () => {
+      state.name = name;
+      chooseScenario();
+    }, detail);
+  }
+}
+
+function chooseScenario() {
+  screen('Choose a starting point', 'Where does your day begin?', 'The showcase starts at five. You can begin at either end of the neighbourhood.');
+  for (const scenario of scenarios) {
+    addChoice(scenario.title, () => play(scenario.id), scenario.detail);
+  }
+  addChoice('Change character', chooseCharacter);
+}
+
+function play(id) {
+  if (id === 'finish') {
+    const [heading, description, endingId] = ending(state);
+    discovered.add(endingId);
+    screen('5:00 p.m. / Ending', heading, description);
+    character.textContent = discovered.size + ' of 4 endings found';
+    addChoice('Play another story', chooseCharacter);
+    return;
+  }
+
+  const scene = scenes[id];
+  screen(scene.place, scene.title, typeof scene.text === 'function' ? scene.text(state) : scene.text);
+  for (const choice of scene.choices) {
+    if (choice.forCharacter && choice.forCharacter !== state.name) continue;
+    addChoice(choice.label, selected => {
+      Object.assign(state, choice.effect);
+      for (const button of options.children) {
+        if (button === selected) button.setAttribute('aria-disabled', 'true');
+        else button.disabled = true;
+      }
+      const result = document.createElement('strong');
+      result.textContent = choice.result;
+      feedback.append(result, choice.note);
+      proceed = () => play(choice.next);
+      next.textContent = choice.next === 'finish' ? 'See ending' : 'Continue story';
+      next.hidden = false;
+    });
+  }
+}
+
+next.addEventListener('click', () => proceed());
+chooseCharacter();
+
+// Draw a stylized view from the harbour using a fixed canvas coordinate system.
+const ctx = document.querySelector('#skyline').getContext('2d');
+const sun = ctx.createRadialGradient(377, 79, 16, 377, 79, 60);
+sun.addColorStop(0, '#f3b478');
+sun.addColorStop(.6, '#db9166aa');
+sun.addColorStop(1, '#db916600');
+ctx.fillStyle = sun;
+ctx.fillRect(0, 0, 520, 180);
+const buildings = [[0,145,35],[29,162,29],[57,118,31],[84,146,40],[121,127,23],[144,154,40],[221,143,36],[252,111,34],[284,124,25],[307,94,32],[340,122,26],[365,135,43],[402,153,32],[431,129,30],[461,166,27],[486,149,34]];
+for (const [x, y, width] of buildings) {
+  ctx.fillStyle = '#25343a';
+  ctx.fillRect(x, y, width, 205 - y);
+  ctx.fillStyle = '#a17c63';
+  for (let row = y + 11; row < 192; row += 11) {
+    for (let column = x + 6; column < x + width - 4; column += 9) {
+      if ((row + column) % 5 < 2) ctx.fillRect(column, row, 3, 3);
+    }
+  }
+}
+ctx.fillStyle = '#202d34';
+ctx.beginPath();
+ctx.moveTo(181, 205);
+ctx.lineTo(192, 79);
+ctx.lineTo(196, 26);
+ctx.lineTo(199, 26);
+ctx.lineTo(202, 79);
+ctx.lineTo(215, 205);
+ctx.fill();
+ctx.beginPath();
+ctx.ellipse(198, 80, 21, 7, 0, 0, Math.PI * 2);
+ctx.fill();
+const water = ctx.createLinearGradient(0, 198, 0, 270);
+water.addColorStop(0, '#34464c');
+water.addColorStop(1, '#15282f');
+ctx.fillStyle = water;
+ctx.fillRect(0, 198, 520, 72);
+ctx.fillStyle = '#c7957038';
+for (let line = 0; line < 24; line += 1) {
+  ctx.fillRect((line * 83) % 507, 202 + (line * 13) % 64, 14 + line % 7 * 8, 1);
+}
+</script>
+</body>
+</html>
+
+

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The 20K Promise | Smoke Day</title>
+<link rel="stylesheet" href="run.css">
+<script src="encounters.js" defer></script>
+<script src="run.js" defer></script>
+</head>
+<body>
+<main>
+  <header><strong>SMOKE DAY <span>CIV 300 / TEAM 5</span></strong><a href="showcase.html">Play the showcase story</a></header>
+  <div class="heading"><div><p class="label">Toronto waterfront · Fictional route</p><h1>The 20K Promise</h1></div><div id="air" class="alert" aria-live="polite"></div></div>
+  <div class="board">
+    <section class="route" aria-labelledby="route-title">
+      <div class="route-head"><div><p class="label">Outdoor distance</p><h2 id="route-title"><span id="distance">0</span> / 20 km</h2></div><span id="location">Harbourfront</span></div>
+      <canvas id="map" width="650" height="295" role="img" aria-label="Waterfront route from Harbourfront to East Pier, with an indoor exit at the rec centre."></canvas>
+      <progress id="progress" value="0" max="20" aria-label="Outdoor kilometres completed"></progress>
+      <div class="runner" id="runner" hidden>
+        <canvas id="portrait" width="64" height="64" aria-hidden="true"></canvas>
+        <div><p class="label">On the trail</p><strong id="runner-name"></strong></div>
+      </div>
+      <div class="stats" id="stats" hidden>
+        <div><label for="hp"><span aria-hidden="true">♥</span> Lung HP <b id="hp-value"></b></label><meter id="hp" min="0" max="100"></meter></div>
+        <div><label for="stamina"><span aria-hidden="true">ϟ</span> Stamina <b id="stamina-value"></b></label><meter id="stamina" min="0" max="100"></meter></div>
+        <div><label for="composure"><span aria-hidden="true">◎</span> Composure <b id="composure-value"></b></label><meter id="composure" min="0" max="100"></meter></div>
+      </div>
+      <ul id="equipment" aria-label="Equipment and contact status"></ul>
+    </section>
+    <section class="scene" aria-labelledby="title">
+      <p class="label" id="context"></p>
+      <h2 id="title" tabindex="-1"></h2>
+      <p id="story"></p>
+      <div id="choices" role="group" aria-labelledby="title"></div>
+      <div id="result" role="status"></div>
+      <button type="button" id="continue" hidden>Continue</button>
+    </section>
+  </div>
+  <footer>AQHI and HP values are simulated. <a href="https://www.canada.ca/en/environment-climate-change/services/air-quality-health-index/weather.html">Weather and air quality</a> · <a href="https://www.canada.ca/en/health-canada/services/publications/healthy-living/wildfire-smoke-health.html">Health Canada smoke guidance</a></footer>
+</main>
+</body>
+</html>
+
