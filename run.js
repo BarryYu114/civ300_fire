@@ -1,6 +1,6 @@
 const ui = Object.fromEntries([
-  'distance', 'location', 'map', 'progress', 'stats', 'equipment', 'context', 'title', 'story',
-  'choices', 'result', 'continue', 'air', 'runner', 'portrait', 'runner-name', 'hp', 'stamina', 'composure', 'hp-value', 'stamina-value', 'composure-value'
+  'distance', 'location', 'map', 'skyline', 'field-guide', 'guide', 'progress', 'stats', 'equipment', 'context', 'title', 'story',
+  'choices', 'utilities', 'result', 'learning', 'continue', 'air', 'runner', 'portrait', 'runner-name', 'hp', 'stamina', 'composure', 'hp-value', 'stamina-value', 'composure-value'
 ].map(id => [id, document.getElementById(id)]));
 
 const runners = [
@@ -57,9 +57,9 @@ function exposureLoss(pace) {
   return Math.round(-pace.hp * factor);
 }
 
-function drawPortrait() {
-  const ctx = ui.portrait.getContext('2d');
-  const maya = run.runner === 'Maya';
+function drawPortrait(canvas = ui.portrait, runner = run.runner) {
+  const ctx = canvas.getContext('2d');
+  const maya = runner === 'Maya';
   const blocks = [
     ['#2b4140',0,0,64,64], ['#405b54',7,7,50,50],
     [maya ? '#30404f' : '#2e3b32', 15,46,34,18],
@@ -76,11 +76,55 @@ function drawPortrait() {
   }
 }
 
+function drawSkyline() {
+  const ctx = ui.skyline.getContext('2d');
+  const sky = ctx.createLinearGradient(0, 0, 0, 260);
+  sky.addColorStop(0, '#4c4465');
+  sky.addColorStop(.72, '#e8916e');
+  sky.addColorStop(1, '#f4b779');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 1080, 260);
+  ctx.fillStyle = '#ffcf89';
+  ctx.beginPath();
+  ctx.arc(843, 111, 53, 0, Math.PI * 2);
+  ctx.fill();
+  // Two layers of buildings use repeatable heights and lit windows.
+  for (const [row, tone, shore] of [[0, '#76566b', 203], [1, '#423b59', 215]]) {
+    for (let i = 0; i < 22; i++) {
+      const x = 262 + 41 * i + (row ? 13 : 0);
+      const width = 25 + (i * 17 + 13) % 20;
+      const height = 21 + (i * 31 + row * 13) % 71;
+      ctx.fillStyle = tone;
+      ctx.fillRect(x, shore - height, width, height);
+      if (!row) continue;
+      ctx.fillStyle = '#f4b67999';
+      for (let y = shore - height + 8; y < shore - 8; y += 10) {
+        if ((x + y) % 3) ctx.fillRect(x + 6, y, 5, 3);
+      }
+    }
+  }
+  ctx.fillStyle = '#35344d';
+  ctx.beginPath();
+  ctx.moveTo(690, 214);
+  ctx.lineTo(705, 92);
+  ctx.lineTo(713, 31);
+  ctx.lineTo(717, 31);
+  ctx.lineTo(721, 92);
+  ctx.lineTo(740, 214);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(715, 95, 27, 7, 0, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.fillRect(0, 212, 1080, 48);
+  ctx.fillStyle = '#df8f7e66';
+  for (let i = 0; i < 22; i++) ctx.fillRect(325 + (i * 77) % 755, 216 + (i * 13) % 43, 18 + (i % 4) * 21, 2);
+}
+
 function drawMap(branch) {
   const ctx = ui.map.getContext('2d');
   const points = landmarks.map(([, x, y]) => [x, y]);
   const fork = branch === 'care' ? [points[run.leg][0], 235] : branch === 'home' ? [points[run.leg][0], 38] : [322, 39];
-  ctx.fillStyle = '#344b43';
+  ctx.fillStyle = '#31514e';
   ctx.fillRect(0, 0, 650, 295);
   ctx.beginPath();
   ctx.moveTo(0, 220);
@@ -90,6 +134,17 @@ function drawMap(branch) {
   ctx.closePath();
   ctx.fillStyle = '#24434a';
   ctx.fill();
+  ctx.fillStyle = '#6ba4ab';
+  for (let i = 0; i < 20; i++) ctx.fillRect(12 + (i * 89) % 610, 247 + (i * 19) % 46, 14 + i % 3 * 9, 1);
+  for (let i = 0; i < 21; i++) {
+    const x = 15 + (i * 59) % 630;
+    const y = 22 + (i * 41) % 58;
+    ctx.fillStyle = '#294541';
+    ctx.fillRect(x - 1, y, 3, 9);
+    ctx.beginPath();
+    ctx.arc(x, y - 2, 5 + i % 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.fillStyle = '#bdd0ca';
   ctx.font = '600 17px system-ui';
   ctx.fillText('LAKE ONTARIO', 24, 268);
@@ -160,15 +215,16 @@ function dashboard(branch) {
   if (run) {
     drawPortrait();
     ui['runner-name'].textContent = run.runner;
-    const icons = {'Power bank':'🔋', Water:'💧', N95:'◈'};
+    const icons = {'Power bank':'battery-charging', Water:'droplet', N95:'shield', 'Trail radio':'radio', 'Trail map':'map'};
     const items = run.kit.map(item => [icons[item], item]);
-    items.push(['▣', run.phone ? 'Phone ' + run.phone + '/7' : 'Phone dead']);
-    if (run.shared) items.push(['⌖', 'Jules has your location']);
+    items.push(['battery-charging', run.phone ? 'Phone ' + run.phone + '/7' : 'Phone dead']);
+    if (run.shared) items.push(['map-pin', 'Jules has your location']);
     for (const [symbol, label] of items) {
       const item = document.createElement('li');
-      const icon = document.createElement('span');
-      icon.setAttribute('aria-hidden', 'true');
-      icon.textContent = symbol;
+      const icon = document.createElement('img');
+      icon.className = 'icon';
+      icon.src = 'assets/' + symbol + '.svg';
+      icon.alt = '';
       item.append(icon, label);
       ui.equipment.append(item);
     }
@@ -186,18 +242,35 @@ function screen(context, title, story) {
   ui.context.textContent = context;
   ui.title.textContent = title;
   ui.story.textContent = story;
+  ui.choices.hidden = false;
   ui.choices.replaceChildren();
+  ui.utilities.replaceChildren();
   ui.result.replaceChildren();
+  ui.learning.replaceChildren();
   ui.continue.hidden = true;
   pending = undefined;
   ui.title.focus();
 }
 
-function button(label, action, detail) {
+function button(label, action, detail, container = ui.choices, runner) {
   const control = document.createElement('button');
   control.type = 'button';
   control.textContent = label;
-  if (detail) {
+  if (runner) {
+    const portrait = document.createElement('canvas');
+    portrait.width = portrait.height = 64;
+    portrait.setAttribute('aria-hidden', 'true');
+    drawPortrait(portrait, runner);
+    control.className = 'runner-choice';
+    control.replaceChildren(portrait);
+    const copy = document.createElement('span');
+    copy.className = 'choice-copy';
+    copy.textContent = label;
+    control.append(copy);
+    const description = document.createElement('span');
+    description.textContent = detail;
+    copy.append(description);
+  } else if (detail) {
     const caption = document.createElement('span');
     caption.textContent = detail;
     control.append(caption);
@@ -205,7 +278,7 @@ function button(label, action, detail) {
   control.addEventListener('click', () => {
     if (control.getAttribute('aria-disabled') !== 'true') action(control);
   });
-  ui.choices.append(control);
+  container.append(control);
 }
 
 function menu() {
@@ -217,7 +290,7 @@ function menu() {
       run = {runner:runner.name, leg:0, hp:100, stamina:100, composure:runner.composure,
         phone:runner.phone, kit:[...runner.kit], shared:false, seen:new Set()};
       show('route');
-    }, runner.detail);
+    }, runner.detail, ui.choices, runner.name);
   }
 }
 
@@ -252,28 +325,56 @@ function show(destination) {
 
   const scene = destination === 'route' ? routeScene() : fixed[destination];
   screen(run.runner + ' / ' + ui.location.textContent, scene.title, scene.text);
+  renderChoices(scene, destination);
+}
+
+function renderChoices(scene, destination) {
+  ui.choices.hidden = false;
+  ui.choices.replaceChildren();
   const choices = [...scene.choices];
   if (destination === 'route' && run.leg > 0 && !scene.closed) {
     if (!choices.some(choice => choice.travel === 'walk' && (!choice.requires || choice.requires(run)))) choices.push(walk);
     if (!choices.includes(home)) choices.push(home);
   }
+  if (destination === 'route' && run.leg > 0 && !scene.closed && run.kit.includes('N95') && !choices.includes(maskExit)) {
+    choices.push(maskExit);
+  }
   for (const choice of choices) {
     if (choice.requires && !choice.requires(run)) continue;
     if (choice.travel && choice.travel !== 'walk' && run.stamina < -paces[choice.travel].stamina) continue;
-    const pace = paces[choice.travel];
-    const lungCost = exposureLoss(pace) - (choice.hp ?? 0);
-    const detail = pace || lungCost ? '−' + lungCost + ' lung HP' + (pace ? ' · +2.5 km' : '') : '';
-    button(choice.label, control => apply(choice, control), detail);
+    button(choice.label, control => apply(choice, control, scene));
+  }
+  if (destination === 'route' && !scene.closed) showUtilities(scene);
+}
+
+function showUtilities(scene) {
+  ui.utilities.replaceChildren();
+  const available = utilities.filter(tool => run.kit.includes(tool.item) && tool.requires(run));
+  if (!available.length) return;
+  const heading = document.createElement('p');
+  const bag = document.createElement('img');
+  bag.className = 'icon';
+  bag.src = 'assets/backpack.svg';
+  bag.alt = '';
+  heading.append(bag, 'Use a tool before choosing your next move');
+  ui.utilities.append(heading);
+  for (const tool of available) {
+    button(tool.label, () => {
+      if (pending || !run.kit.includes(tool.item) || !tool.requires(run)) return;
+      updateStats(tool);
+      dashboard();
+      const result = document.createElement('p');
+      result.textContent = tool.result;
+      ui.result.replaceChildren(result);
+      showCourseCard(ui.learning, runCourseTopic({}, tool));
+      // Refresh the same scene so a newly charged phone can unlock its choices.
+      renderChoices(scene, 'route');
+      (ui.utilities.querySelector('button') || ui.choices.querySelector('button'))?.focus();
+    }, undefined, ui.utilities);
   }
 }
 
-function apply(choice, control) {
-  for (const other of ui.choices.children) {
-    if (other === control) other.setAttribute('aria-disabled', 'true');
-    else other.disabled = true;
-  }
-
-  const pace = paces[choice.travel];
+function updateStats(choice, pace) {
   for (const stat of ['hp', 'stamina', 'composure']) {
     const change = stat === 'hp' ? -exposureLoss(pace) : (pace?.[stat] ?? 0);
     run[stat] = clamp(run[stat] + change + (choice[stat] ?? 0), 100);
@@ -283,6 +384,17 @@ function apply(choice, control) {
   if (choice.give && !run.kit.includes(choice.give)) run.kit.push(choice.give);
   if (choice.shared) run.shared = true;
   if (pace) run.leg += 1;
+}
+
+function apply(choice, control, scene) {
+  ui.utilities.replaceChildren();
+  for (const other of ui.choices.children) {
+    if (other === control) other.setAttribute('aria-disabled', 'true');
+    else other.disabled = true;
+  }
+
+  const pace = paces[choice.travel];
+  updateStats(choice, pace);
 
   let destination = choice.next || 'route';
   let text = choice.result;
@@ -301,22 +413,35 @@ function apply(choice, control) {
     destination = 'finish';
   }
   dashboard();
+  ui.choices.hidden = true;
+  const selected = document.createElement('p');
+  selected.className = 'result-choice';
+  selected.textContent = choice.label;
   const consequence = document.createElement('p');
   consequence.textContent = text;
-  ui.result.append(consequence);
+  ui.result.replaceChildren(selected, consequence);
   if (choice.note && destination !== 'rescue' && destination !== 'critical') {
     const note = document.createElement('p');
     note.textContent = choice.note;
     ui.result.append(note);
   }
+  showCourseCard(ui.learning, runCourseTopic(scene, choice, run.weather?.id, destination));
   pending = destination;
   ui.continue.textContent = endings[destination] ? 'See ending' : 'Continue';
   ui.continue.hidden = false;
+  ui.result.focus();
 }
 
 ui.continue.addEventListener('click', () => {
   if (pending) show(pending);
 });
+ui['field-guide'].addEventListener('click', () => ui.guide.showModal());
+drawSkyline();
 menu();
+
+
+
+
+
 
 

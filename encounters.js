@@ -100,7 +100,7 @@ const encounters = [
     text: 'Your screen dims. Jules just asked for a location pin.',
     choices: [
       {...walk, label: 'Connect the power bank and send the pin', requires: s => s.kit.includes('Power bank'),
-       phone: 4, shared: true, result: 'The charge light blinks on. Jules gets your pin.'},
+       phone: 4, shared: true, use: 'Power bank', result: 'The charge light blinks on. Jules gets your pin.'},
       {...walk, label: 'Send your pin before the phone dies', phone: -2, shared: true, result: 'The pin goes through. The screen goes black.'},
       {...jog, label: 'Pocket the phone and keep going', result: 'You save the last of the battery and continue.'}
     ]
@@ -215,3 +215,67 @@ encounters.push(
     ]
   }
 );
+
+const utilities = [
+  {item:'Water', label:'Drink water', stamina:8, use:'Water',
+   requires:s=>s.stamina < 100, result:'You finish the bottle. Your throat feels less dry.'},
+  {item:'Power bank', label:'Recharge your phone', phone:4, use:'Power bank',
+   requires:s=>s.phone < 7, result:'The phone lights up again. You pack away the spent power bank.'},
+  {item:'Trail radio', label:'Radio your location to Jules', shared:true,
+   requires:s=>!s.shared, result:'Jules reads back your waypoint and tells the group where you are.'}
+];
+
+fixed.start.choices.push(
+  {...walk, label:'Walk the first leg and reassess at the marina'},
+  {...walk, label:'Tell Jules your route before leaving', shared:true,
+   result:'Jules saves your route and asks you to check in at the midpoint.'},
+  {...home, label:'Postpone and head home before starting'}
+);
+fixed.midpoint.choices.push(
+  {...walk, label:'Borrow Jules’s trail radio and continue on foot', give:'Trail radio',
+   requires:s=>!s.kit.includes('Trail radio'), result:'Jules shows you which channel the marshals are using.'}
+);
+fixed.relay.choices.push(
+  {label:'Log everyone’s splits from the timing table', next:'indoor', composure:8,
+   result:'You announce the group total as the final runner crosses the line.'}
+);
+fixed.critical.choices.push(
+  {label:'Use the trail radio to ask a marshal to call 911', next:'rescue',
+   requires:s=>s.kit.includes('Trail radio'), result:'A marshal relays your waypoint to emergency services and comes to stay with you.'}
+);
+
+const extraChoices = {
+  pace: {...walk,label:'Ask the runner to slow down and stay with you', composure:4},
+  bridge: {...walk,label:'Unfold the trail map and take the marked short detour',
+    requires:s=>s.kit.includes('Trail map'), result:'You find a marked connector that avoids the long detour.'},
+  humidity: {...walk,label:'Call Jules and compare readings before moving on', requires:s=>s.phone>0, phone:-1, shared:true,
+    result:'You compare readings and tell Jules where you are.'},
+  skyline: {...walk,label:'Take the marked path to the next marshal', composure:3},
+  battery: {...walk,label:'Use the trail radio to check in instead', requires:s=>s.kit.includes('Trail radio'), shared:true,
+    result:'Jules gets your waypoint without using your phone.'},
+  thirst: {...walk,label:'Save the bottle and walk to the next stop'},
+  checkin: {...relay,label:'Call Jules and arrange an indoor meetup'},
+  crew: {...walk,label:'Pick up a printed trail map and continue', give:'Trail map',
+    requires:s=>!s.kit.includes('Trail map'), result:'The volunteer circles the short detours and staffed exits.'},
+  station: {...walk,label:'Pick up a spare N95 and continue on foot', give:'N95',
+    requires:s=>!s.kit.includes('N95'), result:'The outreach worker gives you a sealed N95 for necessary travel.'},
+  bench: {...walk,label:'Borrow the spare trail radio', give:'Trail radio',
+    requires:s=>!s.kit.includes('Trail radio'), result:'The marshal hands you a radio tuned to the trail crew.'},
+  broken: {...walk,label:'Use the trail radio and leave the cable packed', requires:s=>s.kit.includes('Trail radio'),
+    use:'Power bank', shared:true, result:'Jules hears your check-in over the radio.'},
+  closure: {...home,label:'Ask the officer to wait with you while you arrange a pickup'},
+  mascot: {...relay,label:'Decline the photo and ask about the indoor track'},
+  boards: {...walk,label:'Use the trail map to find the paved connector',
+    requires:s=>s.kit.includes('Trail map'), result:'The paved connector avoids the slick boards and the longer detour.'},
+  neighbours: {...walk,label:'Ask the club for the nearest staffed exit', give:'Trail map',
+    requires:s=>!s.kit.includes('Trail map'), result:'One of the runners hands you an extra route map.'},
+  'pace-check': {...walk,label:'Walk to the marker and compare your pace by feel', composure:3},
+  'water-kiosk': {...walk,label:'Ask the cashier to point out a place to rest', composure:3},
+  'quick-rest': {...relay,label:'Stay inside and ask Jules to bring the group here'}
+};
+
+for (const encounter of encounters) {
+  const extra = extraChoices[encounter.id];
+  if (extra) encounter.choices.push(extra);
+}
+

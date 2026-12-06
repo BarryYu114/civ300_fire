@@ -38,7 +38,12 @@ button[aria-disabled=true] { border-color:#f2a774; background:#44352e; color:#ff
 footer { margin-top:18px; display:flex; flex-wrap:wrap; gap:10px 20px; color:#b4c4c7; font-size:.875rem }
 a { color:#ffd2ac }
 @media(max-width:710px) { main { margin:18px auto } .layout { grid-template-columns:1fr } .city { min-height:285px; padding:24px } .city canvas { max-height:185px } }
+.course-card { margin-top:14px; padding:11px 13px; border:1px solid #60847d; border-radius:10px; background:#223532; color:#f0f4ed; line-height:1.5 }
+.course-card summary { cursor:pointer; font-weight:700; color:#bce6d8 }
+.course-card p { margin:7px 0 }
+.course-card a { display:inline-block; margin-right:12px; font-size:.9rem }
 </style>
+
 </head>
 <body>
 <main>
@@ -56,7 +61,7 @@ a { color:#ffd2ac }
     <h2 id="title" tabindex="-1"></h2>
     <p id="prompt"></p>
     <div id="options" role="group" aria-labelledby="title"></div>
-    <div id="feedback" role="status"></div>
+    <div id="feedback" role="status"></div><aside id="learning" aria-label="CIV 300 learning material"></aside>
     <button id="next" type="button" hidden>Continue</button>
   </div>
 </section>
@@ -66,6 +71,7 @@ a { color:#ffd2ac }
   <a href="https://marine.weather.gov/glossary.php?word=Adiabatic">National Weather Service on adiabatic cooling</a>
 </footer>
 </main>
+<script src="learning.js"></script>
 <script>
 const characters = [
   {name: 'Maya', detail: 'Student radio host. You have a field recorder and a contact at the campus station.'},
@@ -143,6 +149,7 @@ const character = document.querySelector('#character');
 const title = document.querySelector('#title');
 const prompt = document.querySelector('#prompt');
 const options = document.querySelector('#options');
+const learning = document.querySelector('#learning');
 const feedback = document.querySelector('#feedback');
 const next = document.querySelector('#next');
 const discovered = new Set();
@@ -156,6 +163,7 @@ function screen(place, heading, description) {
   prompt.textContent = description;
   options.replaceChildren();
   feedback.replaceChildren();
+  learning.replaceChildren();
   next.hidden = true;
   title.focus();
 }
@@ -217,6 +225,9 @@ function play(id) {
       const result = document.createElement('strong');
       result.textContent = choice.result;
       feedback.append(result, choice.note);
+      const topic = {stage:'cooling', lobby:'humidity', home:'humidity'}[id]
+        ?? (choice.effect?.practised ? 'travel' : choice.effect?.speaker ? 'mask' : 'shelter');
+      showCourseCard(learning, topic);
       proceed = () => play(choice.next);
       next.textContent = choice.next === 'finish' ? 'See ending' : 'Continue story';
       next.hidden = false;
@@ -270,5 +281,8 @@ for (let line = 0; line < 24; line += 1) {
 </script>
 </body>
 </html>
+
+
+
 
 
